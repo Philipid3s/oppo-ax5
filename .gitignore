@@ -2,6 +2,7 @@
 backups/
 downloads/
 images/
+logs/
 *.img
 *.img.xz
 *.img.gz

@@ -32,29 +32,28 @@ function log(line) {
   logEl.textContent += line + "\n";
   logEl.scrollTop = logEl.scrollHeight;
 }
-function setJob(title, status) {
-  $("#jobTitle").textContent = title;
+let watchedJob = null;
+function setJob(j) {
+  $("#jobTitle").textContent = j.title + (j.dry_run ? " (dry run)" : "");
   const p = $("#jobStatus");
-  p.textContent = status || "";
-  p.className = "pill " + ({ running: "run", done: "ok", failed: "bad" }[status] || "");
+  p.textContent = j.status || "";
+  p.className = "pill " + ({ running: "run", done: "ok", failed: "bad", cancelled: "cancel" }[j.status] || "");
+  const bar = $("#jobProgress");
+  const showBar = j.progress !== null && j.progress !== undefined && j.status === "running";
+  bar.hidden = !showBar;
+  if (showBar) bar.value = j.progress;
+  $("#jobPct").textContent = showBar ? `${j.progress}%` : "";
+  $("#btnCancel").hidden = !(j.cancellable && j.status === "running");
 }
 
-async function runAction(action, params = {}, onDone) {
-  let res;
-  try {
-    res = await api("/api/action", { action, params });
-  } catch (e) {
-    log("!!! " + e.message);
-    setJob(action, "failed");
-    return;
-  }
-  let since = 0;
+function watchJob(id, onDone, since = 0) {
+  watchedJob = id;
   const tick = async () => {
     try {
-      const j = await api(`/api/job/${res.job}?since=${since}`);
+      const j = await api(`/api/job/${id}?since=${since}`);
       j.log.forEach(log);
       since = j.next;
-      setJob(j.title + (j.dry_run ? " (dry run)" : ""), j.status);
+      if (watchedJob === id) setJob(j);
       if (j.status === "running") return setTimeout(tick, 600);
       onDone && onDone(j);
     } catch (e) {
@@ -63,6 +62,33 @@ async function runAction(action, params = {}, onDone) {
   };
   tick();
 }
+
+async function runAction(action, params = {}, onDone) {
+  try {
+    const res = await api("/api/action", { action, params });
+    watchJob(res.job, onDone);
+  } catch (e) {
+    log("!!! " + e.message);
+    setJob({ title: action, status: "failed" });
+  }
+}
+
+$("#btnCancel").addEventListener("click", async () => {
+  if (!watchedJob) return;
+  try { await api(`/api/job/${watchedJob}/cancel`, {}); } catch (e) { log("!!! " + e.message); }
+});
+
+// Re-attach to a job that is still running after a page reload.
+(async () => {
+  try {
+    const jobs = await api("/api/jobs");
+    const running = jobs.find((j) => j.status === "running");
+    if (running) {
+      log(`Re-attaching to running job: ${running.title}`);
+      watchJob(running.id, () => loadImages());
+    }
+  } catch (e) { /* server not ready */ }
+})();
 
 // ------------------------------------------------------------------ navigation
 function go(step) {
@@ -146,6 +172,9 @@ $("#btnInspect").addEventListener("click", async () => {
           <dt>Build</dt><dd>${esc(i.build)}</dd>
           <dt>Security patch</dt><dd>${esc(i.security_patch)}</dd>
           <dt>CPU ABI</dt><dd>${esc(i.cpu_abi)} · kernel ${esc(i.kernel_arch)}</dd>
+          <dt>Battery</dt><dd>${i.battery && i.battery.level != null
+            ? `<span class="pill ${i.battery.level >= 50 ? "ok" : "bad"}">${esc(i.battery.level)}%</span>${i.battery.powered ? " charging" : ""}`
+            : "—"}</dd>
           <dt>Serial</dt><dd>${esc(i.serial)}</dd>
         </dl></div>
         <div class="card"><h3>Treble &amp; bootloader</h3><dl class="kv">
@@ -278,7 +307,7 @@ $("#catalog").addEventListener("click", async (e) => {
           <table class="tbl small">${rows.map(({ a, s }) => `
             <tr class="${s.match ? "match" : ""}"><td>${esc(a.name)}<br><span class="muted">${esc(s.label)} · ${mib(a.size)}</span></td>
             <td>${s.best ? '<span class="pill ok">best</span>' : s.match ? '<span class="pill ok">match</span>' : ""}</td>
-            <td><button class="small" data-dl="${esc(a.url)}" data-name="${esc(a.name)}">Download</button></td></tr>`).join("")}
+            <td><button class="small" data-dl="${esc(a.url)}" data-name="${esc(a.name)}" data-sha="${esc(a.sha256 || "")}">Download</button></td></tr>`).join("")}
           </table></details>`;
       }).join("") || '<p class="muted">No image files found.</p>';
     } catch (err) {
@@ -286,12 +315,15 @@ $("#catalog").addEventListener("click", async (e) => {
     }
   }
   const d = e.target.closest("[data-dl]");
-  if (d) startDownload(d.dataset.dl, d.dataset.name);
+  if (d) startDownload(d.dataset.dl, d.dataset.name, d.dataset.sha);
 });
 
-function startDownload(url, name) {
+function startDownload(url, name, sha256) {
   log(`Starting download of ${name || url}`);
-  runAction("download", { url, name }, (j) => {
+  const params = { url };
+  if (name) params.name = name;
+  if (sha256) params.sha256 = sha256;
+  runAction("download", params, (j) => {
     loadImages();
     if (j.result && j.result.file) selectImage(j.result.file);
   });
@@ -318,7 +350,7 @@ async function loadImages() {
         return `<tr class="${f.name === S.image ? "selected" : ""}">
           <td>${esc(f.name)} ${f.name === S.image ? '<span class="pill ok">selected</span>' : ""}</td>
           <td>${esc(f.folder)}</td><td>${mib(f.size)}</td>
-          <td class="small">${esc(s.label)} ${s.match ? '<span class="pill ok">match</span>' : ""}${f.kind ? ` · ${esc(f.kind)}` : ""}</td>
+          <td class="small">${esc(s.label)} ${s.match ? '<span class="pill ok">match</span>' : ""}${f.kind ? ` · ${esc(f.kind)}` : ""}${f.fs_size ? ` · fs ${mib(f.fs_size)}` : ""}${f.sha256 ? `<br><span class="muted" title="SHA-256">${esc(f.sha256.slice(0, 16))}…</span>` : ""}</td>
           <td><button class="small" data-select="${esc(f.name)}">Use this</button>
               ${/\.(xz|gz|zip)$/i.test(f.name) ? `<button class="small" data-prepare="${esc(f.name)}">Decompress</button>` : ""}</td></tr>`;
       }).join("");
@@ -363,13 +395,14 @@ flashInput.addEventListener("input", () => ($("#btnFlash").disabled = flashInput
 $("#btnFlash").addEventListener("click", () => {
   if (!S.image) return alert("Select an image in step 4 first.");
   if (!dry.checked && !confirm(`Flash ${S.image} to the phone's system partition?\n\nThis replaces the OS${$("#optWipe").checked ? " and ERASES ALL DATA" : ""}.`)) return;
-  runAction("flash", {
+  const params = {
     confirm: flashInput.value,
     image: S.image,
     wipe: $("#optWipe").checked,
     reboot: $("#optReboot").checked,
-    vbmeta: $("#optVbmeta").value || null,
-  }, () => loadImages());
+  };
+  if ($("#optVbmeta").value) params.vbmeta = $("#optVbmeta").value;
+  runAction("flash", params, () => loadImages());
   flashInput.value = "";
   $("#btnFlash").disabled = true;
 });

@@ -73,6 +73,9 @@ ul.warn li { color: var(--danger); }
 .releases { max-height: 340px; overflow: auto; }
 footer { height: 220px; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--log-bg); }
 .logHead { display: flex; gap: 10px; align-items: center; padding: 6px 14px; color: var(--log-text); }
-.logHead button { margin-left: auto; background: transparent; color: var(--log-text); border-color: #333a48; }
+.logHead button { background: transparent; color: var(--log-text); border-color: #333a48; }
+#btnClearLog { margin-left: auto; }
+.logHead progress { width: 220px; height: 10px; accent-color: var(--accent); }
+.pill.cancel { background: var(--muted); color: #fff; }
 #log { flex: 1; margin: 0; padding: 4px 14px 10px; overflow: auto; color: var(--log-text);
   font: 12.5px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
