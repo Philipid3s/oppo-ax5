@@ -1,0 +1,12 @@
+# Personal phone data and large images - never commit
+backups/
+downloads/
+images/
+*.img
+*.img.xz
+*.img.gz
+*.part
+
+__pycache__/
+*.pyc
+.claude/settings.local.json

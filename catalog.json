@@ -1,0 +1,50 @@
+{
+  "naming": [
+    "Architecture: arm64 = 64-bit; a64 (or arm32_binder64) = 32-bit apps on a 64-bit kernel; arm = 32-bit.",
+    "Partition style: 'ab' / '_b' = A/B or system-as-root; 'aonly' / '_a' = A-only (legacy, typical for many Android 8 phones).",
+    "Flavour: 'vanilla' / 'v' = no Google apps, lightest. 'g' = with Google apps. 'o' = Google apps Go. 'f' = FOSS apps.",
+    "Root: 'N' = no superuser, 'S' = with superuser. Example: a64_avN = 32-bit binder64, A-only, vanilla, no root."
+  ],
+  "sources": [
+    {
+      "id": "phh",
+      "name": "phh AOSP GSI (phhusson)",
+      "summary": "The reference AOSP GSI for Treble phones. Releases v3xx (Android 11) and v4xx (Android 12) include 32-bit-userspace (arm32_binder64) and VNDK-lite images, which suit an older Android 8.1 phone. Vanilla builds are close to pure AOSP and light.",
+      "lightweight": true,
+      "github": "phhusson/treble_experimentations",
+      "page": "https://github.com/phhusson/treble_experimentations/releases",
+      "tip": "Start with an Android 11 (v3xx) vanilla build in your architecture (e.g. arm32_binder64-ab-vanilla). Use vndklite if the phone is VNDK-lite."
+    },
+    {
+      "id": "trebledroid",
+      "name": "TrebleDroid AOSP GSI",
+      "summary": "Continuation of phh's work for newer Android versions. Usually arm64 A/B only, and expects a newer vendor: less likely to boot on an Android 8.1 phone.",
+      "lightweight": true,
+      "github": "TrebleDroid/treble_experimentations",
+      "page": "https://github.com/TrebleDroid/treble_experimentations/releases",
+      "tip": "Only if your recommended variant is arm64 A/B."
+    },
+    {
+      "id": "lineage",
+      "name": "LineageOS GSI (AndyYan)",
+      "summary": "Unofficial LineageOS builds as GSIs, with vanilla variants. Familiar LineageOS features and settings. Download manually and place the file in the downloads/ folder.",
+      "lightweight": true,
+      "page": "https://sourceforge.net/projects/andyyan-gsi/files/",
+      "tip": "Choose the file whose name matches your variant (e.g. a64_bvN / arm64_bvN)."
+    },
+    {
+      "id": "gsilist",
+      "name": "Community GSI list",
+      "summary": "phh's wiki lists many other GSIs (crDroid, /e/OS, etc.) with their supported variants.",
+      "lightweight": false,
+      "page": "https://github.com/phhusson/treble_experimentations/wiki/Generic-System-Image-%28GSI%29-list"
+    },
+    {
+      "id": "google",
+      "name": "Google official GSI",
+      "summary": "Pure Android from Google. arm64 A/B only and made for recent vendors: unlikely to boot on an Android 8.1 phone. Listed for reference.",
+      "lightweight": false,
+      "page": "https://developer.android.com/topic/generic-system-image/releases"
+    }
+  ]
+}

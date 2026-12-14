@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AX5 Flasher</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">AX5 Flasher <span class="muted">· bootloader unlock &amp; GSI installer</span></div>
+  <label class="toggle" title="When on, commands that change the phone are only printed, not run">
+    <input type="checkbox" id="dryRun" checked>
+    <span>Dry run</span>
+  </label>
+</header>
+<div id="dryBanner" class="banner">Dry run is ON: unlock and flash commands are only printed. Turn it off in the top-right corner when you are ready.</div>
+
+<div class="layout">
+  <nav id="steps">
+    <button data-step="1" class="active"><b>1</b> Connect</button>
+    <button data-step="2"><b>2</b> Inspect &amp; back up</button>
+    <button data-step="3"><b>3</b> Unlock bootloader</button>
+    <button data-step="4"><b>4</b> Choose GSI</button>
+    <button data-step="5"><b>5</b> Flash</button>
+  </nav>
+
+  <main>
+    <!-- STEP 1 -->
+    <section data-step="1" class="active">
+      <h2>1 · Connect the phone</h2>
+      <div class="grid2">
+        <div class="card">
+          <h3>Status <span class="muted small">(refreshes every 3 s)</span></h3>
+          <dl id="connStatus" class="kv"></dl>
+        </div>
+        <div class="card">
+          <h3>Phone checklist</h3>
+          <ol class="check">
+            <li>Use a <b>data</b> USB cable (the original one), plugged straight into the laptop, not the dock.</li>
+            <li>Settings → About phone → tap <b>Build number</b> 7 times to enable Developer options.</li>
+            <li>Developer options → turn on <b>USB debugging</b> (and <b>OEM unlocking</b> if it exists).</li>
+            <li>USB notification → choose <b>File transfer</b>.</li>
+            <li>Accept <b>Allow USB debugging?</b> on the phone (tick "Always allow").</li>
+          </ol>
+        </div>
+      </div>
+      <div class="actions"><button class="primary" data-goto="2">Next: inspect →</button></div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section data-step="2">
+      <h2>2 · Inspect the phone &amp; back up</h2>
+      <div class="actions">
+        <button class="primary" id="btnInspect">Read device info</button>
+        <button id="btnBackup">Back up photos &amp; files</button>
+      </div>
+      <div id="inspectOut"></div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section data-step="3">
+      <h2>3 · Unlock the bootloader</h2>
+      <div class="card warn">
+        <b>Read first.</b> Unlocking <b>erases everything</b> on the phone. Oppo does not provide an official unlock
+        for most models (including, as far as known, the AX5 / A5 2018), so the standard commands below will probably be refused.
+        Community methods are model-specific and risky; check XDA forums for your exact model number before trying them.
+        This tool only runs the official fastboot commands.
+      </div>
+      <div class="actions">
+        <button data-action="reboot_bootloader">Reboot to bootloader</button>
+        <button id="btnFbInspect">Read bootloader info</button>
+        <button data-action="unlock_ability">Check unlock ability</button>
+        <button data-action="reboot_system">Reboot to system</button>
+      </div>
+      <div id="fbOut"></div>
+      <div class="card danger">
+        <h3>Unlock</h3>
+        <p>Type <code>UNLOCK</code> to enable the button, then confirm on the phone with the volume and power keys if asked.</p>
+        <div class="row">
+          <input id="unlockConfirm" placeholder="Type UNLOCK" autocomplete="off">
+          <button class="danger" id="btnUnlock" disabled>Unlock bootloader</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4 -->
+    <section data-step="4">
+      <h2>4 · Choose a lightweight GSI</h2>
+      <div id="variantBox" class="card"></div>
+      <div id="catalog" class="cards"></div>
+      <div class="card">
+        <h3>Download from a URL</h3>
+        <div class="row">
+          <input id="dlUrl" placeholder="https://.../system-....img.xz">
+          <button id="btnDownload">Download</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Your image files <span class="muted small">(downloads/ and images/ folders)</span></h3>
+        <p class="muted small">You can also copy a downloaded file into the <code>downloads</code> folder next to server.py, then refresh.</p>
+        <div class="actions"><button id="btnRefreshImages">Refresh</button></div>
+        <table id="imageTable" class="tbl"></table>
+      </div>
+    </section>
+
+    <!-- STEP 5 -->
+    <section data-step="5">
+      <h2>5 · Flash the new system</h2>
+      <div class="card">
+        <h3>Summary</h3>
+        <dl id="flashSummary" class="kv"></dl>
+      </div>
+      <div class="card">
+        <h3>Options</h3>
+        <label class="opt"><input type="checkbox" id="optWipe" checked> Wipe data (<code>fastboot -w</code>), recommended when changing OS</label>
+        <label class="opt"><input type="checkbox" id="optReboot" checked> Reboot when finished</label>
+        <label class="opt">vbmeta image (optional, only if your phone has a vbmeta partition):
+          <select id="optVbmeta"><option value="">none</option></select></label>
+      </div>
+      <div class="card danger">
+        <h3>Flash</h3>
+        <p>The phone must be in fastboot mode with an unlocked bootloader. Type <code>FLASH</code> to enable the button.</p>
+        <div class="row">
+          <input id="flashConfirm" placeholder="Type FLASH" autocomplete="off">
+          <button class="danger" id="btnFlash" disabled>Flash GSI</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>If something goes wrong</h3>
+        <ul>
+          <li><b>Bootloop</b>: hold Power + Volume down to reach fastboot, then flash another variant or an older Android version.</li>
+          <li><b>Back to stock</b>: you need Oppo's official firmware for your exact model (CPH number) and Oppo's flashing tool, usually through an Oppo service centre.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="logHead"><b id="jobTitle">Log</b> <span id="jobStatus" class="pill"></span>
+    <button id="btnClearLog" class="small">Clear</button></div>
+  <pre id="log"></pre>
+</footer>
+<script src="/app.js"></script>
+</body>
+</html>
